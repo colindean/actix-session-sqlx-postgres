@@ -72,7 +72,7 @@ use time::Duration;
 ///         .await
 /// }
 /// ```
-*/
+ */
 #[derive(Clone)]
 struct CacheConfiguration {
     cache_keygen: Arc<dyn Fn(&str) -> String + Send + Sync>,
@@ -121,6 +121,15 @@ impl SqlxPostgresqlSessionStore {
             client_pool: pool,
             configuration: CacheConfiguration::default(),
         }
+    }
+
+    pub async fn delete_expired(&self) -> Result<(), anyhow::Error> {
+        sqlx::query("DELETE FROM sessions WHERE expires < NOW()")
+            .execute(self.client_pool.as_ref())
+            .await
+            .map_err(Into::into)
+            .map_err(UpdateError::Other)?;
+        Ok(())
     }
 }
 
