@@ -3,6 +3,7 @@ use actix_session::storage::SessionStore;
 use actix_session_sqlx_postgres::SqlxPostgresqlSessionStore;
 use sqlx::postgres::PgPoolOptions;
 use std::collections::HashMap;
+use test_helpers::SessionStoreWithExpiredDeletion;
 use testcontainers::{
     core::{IntoContainerPort, WaitFor},
     runners::AsyncRunner,
@@ -11,6 +12,13 @@ use testcontainers::{
 
 async fn postgres_store(url: String) -> SqlxPostgresqlSessionStore {
     SqlxPostgresqlSessionStore::new(url).await.expect("")
+}
+
+// enables expanding from SessionStore for the one test in which delete_expired is exercised
+impl SessionStoreWithExpiredDeletion for SqlxPostgresqlSessionStore {
+    async fn delete_expired(&self) -> Result<(), anyhow::Error> {
+        Self::delete_expired(self).await
+    }
 }
 
 #[actix_web::test]

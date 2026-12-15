@@ -7,6 +7,18 @@ pub fn key() -> Key {
     Key::generate()
 }
 
+/// A test-only trait session store that additionally supports purging of expired sessions,
+/// which is only meant for `actix_session_sqlx_postgres::SqlxPostgresqlSessionStore`.
+///
+/// Implementing this trait for the store under test enables the extra
+/// `expired_sessions_are_deleted` acceptance test, which exercises the
+/// `delete_expired` operation.
+pub trait SessionStoreWithExpiredDeletion: SessionStore {
+    /// Delete all sessions whose expiry has passed.
+    fn delete_expired(&self)
+        -> impl std::future::Future<Output = Result<(), anyhow::Error>> + Send;
+}
+
 /// A ready-to-go acceptance test suite to verify that sessions behave as expected
 /// regardless of the underlying session store.
 ///
@@ -16,7 +28,7 @@ pub fn key() -> Key {
 /// at the same time (e.g. cookie store backend).
 pub async fn acceptance_test_suite<F, Store>(store_builder: F, is_invalidation_supported: bool)
 where
-    Store: SessionStore + 'static,
+    Store: SessionStoreWithExpiredDeletion + 'static,
     F: Fn() -> Store + Clone + Send + 'static,
 {
     for policy in &[
@@ -39,10 +51,12 @@ where
         .await;
         acceptance_tests::guard(store_builder.clone(), *policy).await;
     }
+
+    acceptance_tests::expired_sessions_are_deleted(store_builder).await;
 }
 
 mod acceptance_tests {
-    use super::key;
+    use super::{key, SessionStoreWithExpiredDeletion};
     use actix_session::config::{CookieContentSecurity, PersistentSession, TtlExtensionPolicy};
     use actix_session::storage::SessionStore;
     use actix_session::{Session, SessionExt, SessionMiddleware};
@@ -484,6 +498,66 @@ mod acceptance_tests {
                 counter: 0
             }
         );
+    }
+
+    /// Verifies that the store's `delete_expired` operation removes sessions
+    /// whose expiry has passed. Sessions are created with a very short TTL,
+    /// the store is allowed to expire them, and then `delete_expired` is
+    /// called; afterwards the sessions must be gone from the store.
+    pub(super) async fn expired_sessions_are_deleted<F, Store>(store_builder: F)
+    where
+        Store: SessionStoreWithExpiredDeletion + 'static,
+        F: Fn() -> Store + Clone + Send + 'static,
+    {
+        let store = store_builder();
+
+        // Create a handful of sessions directly in the store with a very short TTL.
+        let mut session_keys = Vec::new();
+        for i in 0..3 {
+            let mut session_state = std::collections::HashMap::new();
+            session_state.insert("user_id".to_string(), format!("user-{}", i));
+            let session_key = store
+                .save(session_state, &time::Duration::seconds(2))
+                .await
+                .expect("failed to save session");
+            session_keys.push(session_key);
+        }
+
+        // Sanity check: the sessions are retrievable while they are still valid.
+        for key in &session_keys {
+            assert!(
+                store
+                    .load(key)
+                    .await
+                    .expect("failed to load session")
+                    .is_some(),
+                "session {:?} should still be loadable before expiry",
+                key
+            );
+        }
+
+        // Wait long enough for the short TTL to elapse, so the sessions are expired.
+        actix_web::rt::time::sleep(std::time::Duration::from_secs(3)).await;
+
+        // Purge expired sessions.
+        store
+            .delete_expired()
+            .await
+            .expect("failed to delete expired sessions");
+
+        // All sessions must now be gone from the store, so any request bearing
+        // one of the old keys needs a brand new session.
+        for key in &session_keys {
+            assert!(
+                store
+                    .load(key)
+                    .await
+                    .expect("failed to load session")
+                    .is_none(),
+                "session {:?} should have been deleted",
+                key
+            );
+        }
     }
 
     #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
