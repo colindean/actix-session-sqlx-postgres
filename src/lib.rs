@@ -2,10 +2,10 @@ use crate::ConnectionData::{ConnectionPool, ConnectionString};
 use actix_session::storage::{LoadError, SaveError, SessionKey, SessionStore, UpdateError};
 use chrono::Utc;
 use rand::distr::{Alphanumeric, SampleString};
-use serde_json::{self, Value};
+use serde_json::{self, Map, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Pool, Postgres, Row};
-use std::collections::HashMap;
+
 use std::sync::Arc;
 use time::Duration;
 
@@ -163,7 +163,7 @@ impl SqlxPostgresqlSessionStoreBuilder {
         }
     }
 }
-pub(crate) type SessionState = HashMap<String, String>;
+pub(crate) type SessionState = Map<String, Value>;
 
 impl SessionStore for SqlxPostgresqlSessionStore {
     async fn load(&self, session_key: &SessionKey) -> Result<Option<SessionState>, LoadError> {

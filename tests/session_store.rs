@@ -2,7 +2,7 @@ mod test_helpers;
 use actix_session::storage::SessionStore;
 use actix_session_sqlx_postgres::SqlxPostgresqlSessionStore;
 use sqlx::postgres::PgPoolOptions;
-use std::collections::HashMap;
+
 use test_helpers::SessionStoreWithExpiredDeletion;
 use testcontainers::{
     core::{IntoContainerPort, WaitFor},
@@ -59,8 +59,11 @@ async fn test_session_workflow() {
     .execute(&pool)
     .await
     .expect("Could not create table");
-    let mut session = HashMap::new();
-    session.insert("key".to_string(), "value".to_string());
+    let mut session = serde_json::Map::new();
+    session.insert(
+        "key".to_string(),
+        serde_json::Value::String("value".to_string()),
+    );
     let data = postgres_store.save(session, &time::Duration::days(1)).await;
     println!("{:#?}", data);
     assert!(data.is_ok());

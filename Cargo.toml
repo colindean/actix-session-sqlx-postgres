@@ -12,7 +12,7 @@ license = "Apache-2.0"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-actix-session = "0.11.0"
+actix-session = "0.12"
 anyhow = "1.0"
 chrono = { version = "0.4.0", features = ["serde"] }
 rand = "0.10.0"

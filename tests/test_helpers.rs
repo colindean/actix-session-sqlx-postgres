@@ -514,8 +514,11 @@ mod acceptance_tests {
         // Create a handful of sessions directly in the store with a very short TTL.
         let mut session_keys = Vec::new();
         for i in 0..3 {
-            let mut session_state = std::collections::HashMap::new();
-            session_state.insert("user_id".to_string(), format!("user-{}", i));
+            let mut session_state = serde_json::Map::new();
+            session_state.insert(
+                "user_id".to_string(),
+                serde_json::Value::String(format!("user-{}", i)),
+            );
             let session_key = store
                 .save(session_state, &time::Duration::seconds(2))
                 .await
