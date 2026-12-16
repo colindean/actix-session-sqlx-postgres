@@ -14,11 +14,11 @@ license = "Apache-2.0"
 [dependencies]
 actix-session = "0.12"
 anyhow = "1.0"
-chrono = { version = "0.4.0", features = ["serde"] }
+chrono = { version = "0.4.46", features = ["serde"] }
 rand = "0.10.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }
-sqlx = { version = "0.9.0", features = [
+sqlx = { version = "0.9", features = [
     "json",
     "chrono",
     "runtime-tokio",
@@ -28,8 +28,8 @@ sqlx = { version = "0.9.0", features = [
 time = "0.3.0"
 
 [dev-dependencies]
-testcontainers = { version = "0.28.0" }
-actix-test = "0.1.5"
+testcontainers = { version = "0.29.0" }
+actix-test = "0.1.6"
 actix-web = { version = "4", default-features = false, features = [
     "cookies",
     "secure-cookies",
